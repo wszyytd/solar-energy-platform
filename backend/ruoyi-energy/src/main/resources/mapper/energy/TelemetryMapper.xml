@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.energy.telemetry.mapper.TelemetryMapper">
+    <resultMap id="Telemetry" type="com.ruoyi.energy.telemetry.domain.TelemetryValue">
+        <id property="id" column="id"/>
+        <result property="normalizationExecutionId" column="normalization_execution_id"/><result property="normalizationVersion" column="normalization_version"/><result property="granularityMinutes" column="granularity_minutes"/>
+        <result property="assetId" column="asset_id"/><result property="metricId" column="metric_id"/>
+        <result property="batchId" column="batch_id"/>
+        <result property="startUtc" column="start_utc"/><result property="endUtc" column="end_utc"/>
+        <result property="value" column="value_num"/><result property="unit" column="unit_name"/>
+        <result property="quality" column="quality"/><result property="timeSemantics" column="time_semantics"/>
+        <result property="sourceRowKey" column="source_row_key"/><result property="layer" column="data_layer"/>
+    </resultMap>
+    <select id="metricExists" resultType="int">SELECT COUNT(*) FROM pv_metric WHERE metric_id=#{id}</select>
+    <select id="list" resultMap="Telemetry">
+        <choose>
+            <when test="layer == 'raw'">
+                SELECT raw_id AS id,asset_id,metric_id,batch_id,original_start AS start_utc,original_end AS end_utc,
+                raw_value AS value_num,original_unit AS unit_name,source_quality AS quality,time_semantics,source_row_key,'raw' AS data_layer,NULL AS normalization_execution_id,NULL AS normalization_version,source_granularity_minutes AS granularity_minutes
+                FROM pv_raw_telemetry WHERE asset_id=#{assetId} AND metric_id=#{metricId}
+                AND original_start &gt;= #{startUtc} AND original_start &lt; #{endUtc} ORDER BY original_start,raw_id
+            </when>
+            <otherwise>
+                SELECT s.standard_id AS id,s.asset_id,s.metric_id,r.batch_id,s.interval_start AS start_utc,s.interval_end AS end_utc,
+                s.value_num,s.unit_name,s.quality,s.time_semantics,r.source_row_key,'standard' AS data_layer,s.normalization_execution_id,s.normalization_version,s.granularity_minutes
+                FROM pv_standard_telemetry s JOIN pv_raw_telemetry r ON s.raw_id=r.raw_id
+                WHERE s.asset_id=#{assetId} AND s.metric_id=#{metricId}
+                AND s.interval_start &gt;= #{startUtc} AND s.interval_start &lt; #{endUtc} ORDER BY s.interval_start,s.standard_id
+            </otherwise>
+        </choose>
+    </select>
+    <resultMap id="Metric" type="com.ruoyi.energy.asset.domain.MetricDefinition">
+        <id property="metricId" column="metric_id"/><result property="metricCode" column="metric_code"/><result property="metricName" column="metric_name"/>
+        <result property="unitName" column="unit_name"/><result property="timeSemantics" column="time_semantics"/><result property="aggregationRule" column="aggregation_rule"/>
+    </resultMap>
+    <select id="metric" resultMap="Metric">SELECT * FROM pv_metric WHERE metric_id=#{id}</select>
+    <sql id="StandardColumns">s.standard_id AS id,s.asset_id,s.metric_id,r.batch_id,s.interval_start AS start_utc,s.interval_end AS end_utc,s.value_num,s.unit_name,s.quality,s.time_semantics,r.source_row_key,'standard' AS data_layer,s.normalization_execution_id,s.normalization_version,s.granularity_minutes</sql>
+    <select id="latest" resultMap="Telemetry">
+        SELECT <include refid="StandardColumns"/> FROM pv_standard_telemetry s JOIN pv_raw_telemetry r ON s.raw_id=r.raw_id
+        WHERE s.asset_id=#{asset} AND s.metric_id=#{metric} AND s.time_semantics=#{semantics}
+        ORDER BY s.interval_start DESC,s.standard_id DESC LIMIT 1
+    </select>
+    <select id="window" resultMap="Telemetry">
+        SELECT <include refid="StandardColumns"/> FROM pv_standard_telemetry s JOIN pv_raw_telemetry r ON s.raw_id=r.raw_id
+        WHERE s.asset_id=#{query.assetId} AND s.metric_id=#{query.metricId} AND s.time_semantics=#{semantics} AND s.interval_start &lt; #{query.endUtc}
+        <choose><when test="semantics == 'INTERVAL'">AND s.interval_end &gt; #{query.startUtc}</when><otherwise>AND s.interval_start &gt;= #{query.startUtc}</otherwise></choose>
+        ORDER BY s.interval_start,s.standard_id LIMIT #{limit}
+    </select>
+</mapper>

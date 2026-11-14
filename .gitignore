@@ -1,0 +1,14 @@
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.bak
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.xlsx
+*.docx
+/.vscode/
+/runtime/

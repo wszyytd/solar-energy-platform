@@ -1,0 +1,4 @@
+# Copy to backend.properties and fill locally; never commit real values.
+spring.datasource.druid.master.username=root
+spring.datasource.druid.master.password=REPLACE_LOCALLY
+token.secret=REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_BYTES

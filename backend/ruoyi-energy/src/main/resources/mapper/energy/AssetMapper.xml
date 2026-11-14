@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.energy.asset.mapper.AssetMapper">
+    <resultMap id="Asset" type="com.ruoyi.energy.asset.domain.Asset">
+        <id property="assetId" column="asset_id"/>
+        <result property="serviceAreaId" column="service_area_id"/>
+        <result property="assetCode" column="asset_code"/>
+        <result property="assetName" column="asset_name"/>
+        <result property="assetType" column="asset_type"/>
+        <result property="status" column="status"/>
+    </resultMap>
+    <resultMap id="Area" type="com.ruoyi.energy.asset.domain.ServiceArea">
+        <id property="serviceAreaId" column="service_area_id"/>
+        <result property="areaCode" column="area_code"/>
+        <result property="areaName" column="area_name"/>
+        <result property="locationName" column="location_name"/>
+    </resultMap>
+    <resultMap id="Metric" type="com.ruoyi.energy.asset.domain.MetricDefinition">
+        <id property="metricId" column="metric_id"/>
+        <result property="metricCode" column="metric_code"/>
+        <result property="metricName" column="metric_name"/>
+        <result property="unitName" column="unit_name"/>
+        <result property="timeSemantics" column="time_semantics"/>
+        <result property="aggregationRule" column="aggregation_rule"/>
+    </resultMap>
+    <select id="listAreas" resultMap="Area">SELECT service_area_id,area_code,area_name,location_name FROM pv_service_area ORDER BY service_area_id</select>
+    <select id="findArea" resultMap="Area">SELECT service_area_id,area_code,area_name,location_name FROM pv_service_area WHERE service_area_id=#{id}</select>
+    <select id="listMetrics" resultMap="Metric">SELECT metric_id,metric_code,metric_name,unit_name,time_semantics,aggregation_rule FROM pv_metric ORDER BY metric_id</select>
+    <select id="findAsset" resultMap="Asset">SELECT asset_id,service_area_id,asset_code,asset_name,asset_type,status FROM pv_asset WHERE asset_id=#{id}</select>
+    <select id="findAssetForUpdate" resultMap="Asset">SELECT asset_id,service_area_id,asset_code,asset_name,asset_type,status FROM pv_asset WHERE asset_id=#{id} FOR UPDATE</select>
+    <select id="listAssets" resultMap="Asset">
+        SELECT asset_id,service_area_id,asset_code,asset_name,asset_type,status FROM pv_asset
+        <where>
+            <if test="serviceAreaId != null">AND service_area_id=#{serviceAreaId}</if>
+            <if test="assetType != null and assetType != ''">AND asset_type=#{assetType}</if>
+            <if test="assetCode != null and assetCode != ''">AND asset_code=#{assetCode}</if>
+        </where>
+        ORDER BY asset_id
+    </select>
+    <select id="listMembers" resultMap="Asset">SELECT a.* FROM pv_asset a JOIN pv_asset_relation r ON a.asset_id=r.child_asset_id WHERE r.parent_asset_id=#{id} AND r.relation_kind='METER_SUM' ORDER BY a.asset_code</select>
+    <select id="lockRelations" resultType="long">SELECT parent_asset_id FROM pv_asset_relation WHERE parent_asset_id=#{id} OR child_asset_id=#{id} ORDER BY parent_asset_id,child_asset_id FOR UPDATE</select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="assetId">
+        INSERT INTO pv_asset(service_area_id,asset_code,asset_name,asset_type,status)
+        VALUES(#{serviceAreaId},#{assetCode},#{assetName},#{assetType},#{status})
+    </insert>
+    <update id="update">
+        UPDATE pv_asset SET service_area_id=#{serviceAreaId},asset_code=#{assetCode},asset_name=#{assetName},asset_type=#{assetType},status=#{status} WHERE asset_id=#{assetId}
+    </update>
+</mapper>
