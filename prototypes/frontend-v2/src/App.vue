@@ -49,4 +49,3 @@ onBeforeUnmount(() => document.removeEventListener('keydown', openCommand))
     <CommandPalette v-model="commandOpen" />
   </div>
 </template>
-
