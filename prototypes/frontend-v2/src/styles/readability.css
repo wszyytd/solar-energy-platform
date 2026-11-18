@@ -1,0 +1,90 @@
+/* Readability layer for the cockpit only; chart canvas and grid geometry stay unchanged.
+ * The repeated root class outranks lazy-loaded Vue scoped rules without !important.
+ * Static sRGB contrast: #5d7163 on #f0f4ed = 4.71:1; #455f53 on white = 6.97:1.
+ */
+.cockpit-view.cockpit-view {
+  --readable-text: #455f53;
+  --readable-secondary: #5d7163;
+  --readable-warning: #82662c;
+}
+
+/* Main explanations, field labels and evidence are at least 12 px. */
+.cockpit-view.cockpit-view :is(
+  .cockpit-heading p, .metric-caption, .inspector-readings dt,
+  .inspector-note strong, .inspector-note p, .issue-summary strong,
+  .issue-summary small, .integration-strip strong, .integration-intro,
+  .preset-dialog > p, .preset-dialog > label, .preset-list > div,
+  .cockpit-empty p, .no-issues p
+) {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--readable-text);
+}
+
+/* Auxiliary text retains a quieter hierarchy, without low-contrast 8–10 px copy. */
+.cockpit-view.cockpit-view :is(
+  .cockpit-eyebrow, .v2-label, .cockpit-heading h1 > span,
+  .asset-picker small, .asset-picker small > span, .cockpit-date small,
+  .cockpit-demo, .metric-detail, .metric-number small,
+  .metric-number small > span, .tile-label, .beta-tag,
+  .comparison-header p, .chart-legend small, .chart-hint,
+  .comparison-footer, .lens-tag, .inspector-time > span, .inspector-time p,
+  .inspector-readings small, .issues-header h2 > span, .issues-header p,
+  .threshold-control > label, .issue-summary em, .issue-evidence,
+  .issues-footer, .integration-strip small, .cockpit-footnote,
+  .cockpit-footnote span, .preset-scope, .preset-list h3 > span, .preset-list small
+) {
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--readable-secondary);
+}
+
+/* Small text buttons remain compact, but gain a usable pointer/touch target. */
+.cockpit-view.cockpit-view :is(
+  .cockpit-actions .el-button, .sample-switch button, .chart-tool,
+  .chart-legend button, .comparison-footer > button,
+  .inspector-actions .el-button, .inspector-actions > button:not(.el-button),
+  .issue-row-actions .el-button, .review-state
+) {
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 36px;
+}
+.cockpit-view.cockpit-view :is(
+  .sample-switch button, .chart-tool, .chart-legend button,
+  .comparison-footer > button, .inspector-actions > button:not(.el-button), .review-state
+) { color: #426c57; }
+.cockpit-view.cockpit-view .chart-legend { font-size: 12px; }
+.cockpit-view.cockpit-view .chart-legend button { padding: 6px 4px; }
+.cockpit-view.cockpit-view .chart-legend button.inactive { opacity: 1; color: var(--readable-secondary); }
+.cockpit-view.cockpit-view .chart-legend button.inactive i { opacity: .45; }
+.cockpit-view.cockpit-view .threshold-control .el-select__placeholder { font-size: 12px; color: var(--readable-text); }
+.cockpit-view.cockpit-view .threshold-control .el-select__wrapper { min-height: 36px; }
+.cockpit-view.cockpit-view .time-stepper button { min-width: 32px; min-height: 36px; flex-shrink: 0; color: #52765e; }
+.cockpit-view.cockpit-view .time-stepper input { min-width: 0; min-height: 24px; }
+
+/* Keep the green summary tile and amber cautions distinct, with readable text. */
+.cockpit-view.cockpit-view .power-tile :is(.metric-caption, .metric-detail, .metric-number small) { color: #effaf3; }
+.cockpit-view.cockpit-view .power-tile .tile-label { color: #effaf3; background: #12584e; }
+.cockpit-view.cockpit-view :is(.note-warning strong, .note-warning p, .issue-summary em, .amber-number) { color: var(--readable-warning); }
+
+/* Let larger labels wrap rather than changing columns, chart sizes or breakpoints. */
+.cockpit-view.cockpit-view :is(
+  .cockpit-heading, .cockpit-eyebrow, .metric-detail,
+  .comparison-header h2, .comparison-footer, .cockpit-footnote
+) { flex-wrap: wrap; }
+.cockpit-view.cockpit-view .cockpit-eyebrow { letter-spacing: 1px; }
+.cockpit-view.cockpit-view :is(.issue-evidence, .integration-strip small, .preset-list > div > span) { overflow-wrap: anywhere; }
+.cockpit-view.cockpit-view :is(.metric-detail > span, .integration-strip > div) { min-width: 0; }
+.cockpit-view.cockpit-view :is(.chart-tool, .review-state, .sample-switch button, .chart-legend button):focus-visible {
+  outline: 2px solid #178b79;
+  outline-offset: 2px;
+}
+
+/* The existing topbar search entry is the only shell-level override. */
+.global-command.global-command { min-height: 36px; font-size: 12px; color: #5d7163; }
+.global-command.global-command kbd { font-size: 11px; color: #5d7163; }
+.global-command.global-command:hover { color: #426c57; }
+@media (max-width: 760px) { .global-command.global-command { min-width: 36px; width: 36px; } }
+
+.cockpit-view.cockpit-view :is(.cockpit-actions, .inspector-actions) { flex-wrap: wrap; }
