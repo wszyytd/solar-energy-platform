@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
+<title>路能观测站 · 场区与历史观测</title><style>/*SCREEN_CSS*/</style></head>
+<body><div id="sceneSurface">
+<svg class="glyphs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5m0 6h-5v5M4 15h5v5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-solar" viewBox="0 0 24 24"><path d="M5.5 5.5h13L21 16H3l2.5-10.5Zm-1 5.2h15m-10.1-5.2L8 16m6.5-10.5L16 16M12 16v3m-4 1h8"/></symbol>
+<symbol id="i-meter" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 11a4 4 0 0 1 8 0m-4 .2 2.4-2.1m-5.4 7.4h6"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8v.1"/></symbol>
+</defs></svg>
+<div class="board">
+<header class="bar">
+ <div class="identity"><svg class="logo" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="8" fill="#a5e1c6"/><g fill="#17372e"><path d="M6 28 17 9h5L11 28zM16 28l7-12 3.3 5.5-3.8 6.5z"/><path d="m26.5 8 5.7 9.7h-4.8l-3.2-5.7z"/></g></svg><b>路能观测站</b><span>高速服务区光伏与用能</span></div>
+ <div class="actions"><span class="history-flag">模拟历史数据</span><input aria-label="查询日期（北京时间）" type="date" id="date" value="2026-11-16"><details id="more-views"><summary>工作区</summary><nav aria-label="切换工作区"><button type="button" id="to-analysis">双轨分析</button><button type="button" id="to-login">演示入口</button></nav></details><button type="button" class="icon-btn" id="fullscreen" aria-label="全屏" title="全屏"><svg class="ico"><use id="full-glyph" href="#i-full"/></svg></button></div>
+</header>
+<main class="workspace">
+ <section class="map" aria-label="服务区场景">
+  <header class="map-head"><h1 class="site"><select id="area" aria-label="选择服务区"><option value="yl">云岭服务区</option><option value="qx">清溪服务区</option></select><i class="chev" aria-hidden="true"></i></h1><span class="site-count">2 座光伏站<span>/</span>2 块电表</span></header>
+  <div class="map-space"><div class="atlas-body" role="group" aria-label="资产分布图，点击建筑或资产名称查看数据">
+   <div id="pins"></div>
+  </div></div>
+  <footer class="map-foot"><div class="legend"><span><i class="leg-pv"></i>光伏站</span><span><i class="leg-meter"></i>电表</span></div><span class="map-caption">场区示意 · 非实测地图</span></footer>
+ </section>
+ <aside class="detail" id="detail" aria-label="所选资产数据">
+  <div class="detail-main"><h2 id="asset-name">屋顶光伏</h2><div class="asset-caption"><span class="asset-marker"><svg class="ico"><use id="asset-icon" href="#i-solar"/></svg></span><span id="asset-type">光伏站</span><span class="small-slash">/</span><span class="asset-id" id="asset-id">PV-01</span><button type="button" id="back-map">返回场景</button></div>
+
+   <div class="read-block"><div class="metric-label" id="metric-label">末次采样功率</div><div class="reading"><b id="value">—</b><span id="unit">kW</span></div><div id="stamp" class="stamp"></div></div>
+   <div class="trend"><div class="trend-heading"><h3><span id="chart-title">功率曲线</span> <small id="axis-unit">kW</small></h3><label class="range"><select id="range" aria-label="分析时段"><option value="day">06:00–18:00</option><option value="half">12:00–18:00</option><option value="all">00:00–24:00</option></select><i class="chev"></i></label></div><div id="plot" aria-label="所选资产趋势"></div>
+   <div id="no-samples" hidden><button type="button" id="example">查看有数据的示例日</button></div></div>
+   <dl class="stats"><div><dt id="stat-a-name"></dt><dd id="stat-a"></dd></div><div><dt id="stat-b-name"></dt><dd id="stat-b"></dd></div></dl>
+  </div>
+  <div class="detail-links"><button type="button" id="to-history">查看历史明细</button><div class="help-wrap"><button type="button" id="help-toggle" aria-expanded="false" aria-controls="help"><svg class="ico"><use href="#i-help"/></svg>数据说明</button><div id="help" hidden></div></div></div>
+ </aside>
+</main></div><span class="sr" id="announce" role="status"></span></div>
+<main id="app" hidden></main><noscript>点选资产与查询明细需要 JavaScript；离线也可以使用。</noscript>
+<script type="application/json" id="map-data">/*MAP_JSON*/</script><script>window.SCENE_SVG=JSON.parse(document.querySelector('#map-data').textContent).join('\n');document.querySelector('.atlas-body').insertAdjacentHTML('afterbegin',window.SCENE_SVG);</script>
+<script>/*CHART_JS*/</script><script>/*SCREEN_JS*/</script><script>/*WORKBENCH_JS*/</script>
+</body></html>
