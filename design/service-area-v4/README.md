@@ -1,34 +1,34 @@
-# 路能观测站｜场区与历史观测
+# 路能观测站｜场区概览与详细分析（V4 统一双页版）
 
-下载 [modao-preview.html](modao-preview.html)，在桌面 Edge 或 Chrome 中打开。**只需要这一个文件**，无需安装、登录或联网。GitHub 的文件查看页展示源码，不是运行预览。这是设计评审原型，未接入 Java、真实账号或墨刀云分享。
+下载 [modao-preview.html](modao-preview.html)，在桌面 Edge 或 Chrome 中直接打开。**只需要这一个文件**，无需安装、登录或联网。GitHub 的文件查看页展示源码，不是运行预览。这是设计评审原型，使用模拟历史数据，未接入在线后端或真实账号。
 
-![默认场景：云岭服务区屋顶光伏](screenshots/01-scene.png)
+![场区概览（1920×1080）：统一顶栏导航、原画 3D 高速车流与单资产读数](screenshots/01-overview-1920.png)
 
-## 一分钟评审路径
+## 两页结构与一分钟评审路径
 
-1. 首页直接点综合楼屋顶或车棚，侧边只显示所选资产的采样功率（kW）。鼠标查看数值；键盘可聚焦曲线，用方向键或 Home / End 切换。
-2. 点 **综合楼总表**，聚焦 **09:00–10:00** 的空档，点「查看 09:00–10:00 明细」。历史表定位到这个缺失小时。返回后仍选中同一块表和时段。
-3. 换 **充电区分表**，看 **06:00–07:00** 的真实 0 kWh。通过历史页导出 CSV：零值写 0，缺失数值留空；总表与分表不相加。
-4. 右上「工作区」可切换到**双轨分析**或**演示入口**。双轨分析保留附件原有的对读、场景放大和逐时演示；历史工作区保留筛选、定位及本地 CSV 导出。
+顶部采用**统一导航栏**（`场区概览` / `详细分析` + 全局服务区与日期筛选），两页共用同一套深松石视觉语言与上下文状态：
 
-可选云岭、清溪两个服务区。**2026-11-15、2026-11-16 为模拟日期**，其他日期为空状态；示意布局不是实测地图。北京时间。功率为采样点（kW）；电量为小时区间（kWh）；不从功率点计算总用电。
+1. **第一页 · `场区概览`**：左 30% 单资产聚焦 + 右 70% 全幅等轴测场站。直接点击综合楼屋顶、车棚、总表房或充电区切换观测对象；高速主路呈现原画 3D 双向慢速车流（右下支持 `动态 / 静止` 开关并遵循 `prefers-reduced-motion`），光伏屋顶随当前小时功率呈现轻柔日光扫光。
+2. **定位 09:00 缺口并直达明细**：点 **综合楼总表**，点击图表缺口左半段或通过 `< >` 时步器定到 **09:00–10:00**，再点左下角「追溯 09:00–10:00 缺口明细」直达第二页「明细台账」，高亮缺失行（`— / 缺失 / 无来源记录`）；点「返回概览」原位恢复。
+3. **第二页 · `详细分析`（单屏零外层滚动，页内切换 `多图对比` / `明细台账`）**：
+   - **`多图对比`**：同屏 4 图同步联动——① 源荷双轨同步趋势（kW / kWh 分轨 + 焦点降噪 + 斜纹缺口）② 双光伏站同轴对比（`PV-01` vs `PV-02`）③ 日际对比（`11-16` vs 昨日 `11-15`，实算 `+16.3%`）④ 全站 4 资产 × 分时数据质量矩阵（明确区分有效、真零值 `0` 与缺失 `—`）。
+   - **`明细台账`**：资产汇总 + 交互速览条 + 吸顶可滚动明细表 + 本地离线 **导出 CSV**（缺失留空、真实零值写 `0`；总表与分表独立查询不相加）。
 
-## 实际验收
+可选云岭、清溪两个服务区。**2026-11-15、2026-11-16 为模拟日期**，其他日期为空状态；示意布局不是实测地图或实时能流拓扑。时间均为北京时间。
 
-2026-11-30，使用无网络的 Chromium 浏览器。1920×1080、1366×768 和 390×844 均通过资产选择、键鼠读数、筛选、空数据、历史往返、双轨分析和 CSV 检查；桌面另验全屏。云岭 11-16 日间屋顶末次采样 17:00 / 14.8 kW，12:00 峰值 96.8 kW；综合楼总表记录 10/12 小时，合计 344 kWh，09:00–11:00 无记录。
+## 实际验收与截图
 
-[笔记本](screenshots/02-laptop.png) · [电表缺口](screenshots/03-meter.png) · [历史查询](screenshots/04-history.png) · [演示入口](screenshots/05-entry.png) · [自动审计结果和人工对比度抽查](AUDIT.md)
+- **AntiSlopUI 机械合规审计**：`0 violation(s) across 3 file(s)`（[screen.template.html](src/screen.template.html)、[board.css](src/board.css)、[modao-preview.html](modao-preview.html)）。
+- **无头 Edge 多分辨率校验**：`1920×1080`、`1366×768`、`1366×678` 单屏零横/纵向溢出，`390×844` 零横向溢出；3D 车流动态与暂停、缺口浮窗避让、4 图同步、真实零值、CSV 导出、零控制台报错与零外链请求全部通过。
 
-## 设计来源与取舍
+[概览缺口态 (1366)](screenshots/02-overview-gap-1366.png) · [多图对比 (1920)](screenshots/03-detail-charts-1920.png) · [多图对比 (1366)](screenshots/04-detail-charts-1366.png) · [明细台账 (1366)](screenshots/05-detail-ledger-1366.png) · [既有审计记录](AUDIT.md)
 
-- [Electricity Maps](https://www.electricitymaps.com/platform/map) 的位置优先布局与[瑞士能源局光伏曲线](https://energeiaplus.com/2026/07/28/noch-aussagekraeftigere-pv-prognosen-update-fuer-energiedashboard/)是两份实屏参考。这里点选的是服务区设施；不复制他方地图，也不把预测当作已接入。
-- [Impeccable](https://github.com/pbakaus/impeccable) 与 [Anthropic frontend-design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md)：场区负责展示，历史工作台负责找记录；去掉装饰性小标题和默认自动表演，资产名、读数、采样时间优先。
-- [AntiSlopUI](https://github.com/Vanszs/AntiSlopUI)：在读某根柱时才调低其他柱的亮度。不用装饰发光，缺口和零值不用颜色单独区分。
-- [Awesome DESIGN.md 的 Vercel 条目](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/vercel/DESIGN.md)是第三方设计分析，不是 Vercel 官方标准。只取文字与边界层次，没有复制品牌图形。
-- [UI/UX Pro Max 的图表词条](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/src/ui-ux-pro-max/data/charts.csv) 与[可用性词条](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/src/ui-ux-pro-max/data/ux-guidelines.csv)：保留键盘取值、点击建筑与标签、减少动态效果、表格明细和窄屏返回场景入口。
+## 维护与构建
 
-## 维护
+源文件位于 [src/](src/)（`screen.template.html`、`board.css`、`chart.js`、`board.js`、`workbench.js`、`scene.svg`）。在本目录运行：
 
-本版融合收到的单文件附件（SHA-256：`0140f18748c82bf1dd4c924e27d9ac301d49956bc922723606230a359217d754`）及已确认的场景大屏。源文件在 [src/](src/)；两个界面共用一套模拟时序数据。V3 旧评审稿保留，不更改后端或已部署的 Vue 页面。
+```bash
+node build.cjs
+```
 
-在本目录运行 `node build.cjs` 重新生成交付 HTML；无需安装依赖。复测使用 Node.js、Playwright 和 Chromium：在有 Playwright 的开发环境运行 `node check.cjs --capture`；如使用独立安装，可用环境变量 `PLAYWRIGHT_PATH` 与 `CHROMIUM_PATH` 指定路径。
+即可无依赖重新生成单文件离线原型 [modao-preview.html](modao-preview.html)。
