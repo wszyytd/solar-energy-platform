@@ -1,0 +1,40 @@
+/* Shared hierarchy: the two measured traces are the legend, not a second row of badges. */
+#view-detail .pair-read {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  color: var(--muted); font-size: 12px;
+}
+#view-detail .pair-read b { color: var(--ink); font-weight: 600; }
+#view-detail .pair-read i { width: 14px; border-top: 2px solid #85d8bf; }
+#view-detail .pair-read.canopy i { border-top: 2px dashed #76b9a7; }
+#view-detail #pvcomp-readouts { gap: 14px; }
+#view-detail .chart-stage svg text[fill="#7d928e"],
+#view-detail .ledger-scrubber svg text[fill="#7d928e"] { fill: #98aaa6; }
+#view-detail [role="slider"]:focus-visible { outline: 2px solid var(--sea); outline-offset: -2px; }
+#view-detail .m-cell.is-focus { border-color: rgba(236,242,237,.48); }
+#view-detail .m-cell[aria-pressed="true"] { border: 2px solid #f1f6ef; }
+#view-detail .table-scroll td:nth-child(3),
+#view-detail .table-scroll th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+#view-detail .table-scroll tr.picked td:nth-child(3) { font-weight: 700; }
+#view-detail .table-scroll .status-tag:not(.is-missing) {
+  border-color: transparent; background: transparent; color: var(--muted);
+}
+#view-detail .table-scroll tr:not(.picked) td.code-id { color: var(--quiet); }
+
+@media (max-width: 1250px) {
+  #view-detail .detail-subbar { height: auto; min-height: 44px; flex-wrap: wrap; gap: 6px 12px; padding-block: 6px; }
+  #view-detail .subbar-left, #view-detail .subbar-right { max-width: 100%; flex-wrap: wrap; gap: 5px 8px; }
+}
+@media (max-width: 650px) {
+  #view-detail .detail-subbar { padding: 10px 14px; }
+  #view-detail .subbar-left { width: 100%; }
+  #view-detail .seg-group { max-width: 100%; flex-wrap: wrap; }
+  #view-detail .seg-btn { padding-inline: 7px; font-size: 12px; }
+  #view-detail .chart-pane { padding: 14px; }
+  #view-detail .chart-pane-head { flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  #view-detail .chart-pane-title { min-width: min(100%, 8rem); flex-wrap: wrap; gap: 4px 8px; }
+  #view-detail .pane-readouts { flex-wrap: wrap; max-width: 100%; }
+  #view-detail .matrix-row, #view-detail .matrix-hours { grid-template-columns: 91px minmax(0,1fr) 34px; gap: 4px; }
+  #view-detail .matrix-cells { gap: 1px; }
+  #view-detail .m-cell { min-width: 0; padding: 0; }
+  #view-detail .matrix-foot, #view-detail .ledger-foot { height: auto; min-height: 34px; flex-wrap: wrap; gap: 4px 8px; }
+}

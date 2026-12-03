@@ -23,6 +23,24 @@
     return series.rows.find((r) => r.h === h)?.v ?? null;
   }
 
+  function sampleRead(series, h) {
+    return series.hasData ? datum(readAt(series, h), series.unit) : '无记录';
+  }
+
+  // A missing hour breaks both the line and its area; it is never an interpolated sample.
+  function sampleParts(points, baseline) {
+    const runs = [];
+    for (const pt of points) {
+      const last = runs.at(-1);
+      if (last && last.at(-1).h + 1 === pt.h) last.push(pt);
+      else runs.push([pt]);
+    }
+    return runs.map(run => {
+      const line = D.smoothPath(run);
+      return baseline == null ? line : line + ' L' + run.at(-1).x.toFixed(1) + ',' + baseline + ' L' + run[0].x.toFixed(1) + ',' + baseline + ' Z';
+    }).join(' ');
+  }
+
   const shortNames = {
     'PV-01': '屋顶',
     'PV-02': '车棚',
@@ -103,22 +121,21 @@
     const prevDate = D.getPrevDate(st.date);
     const sPrev = prevDate ? D.getSeries(st.area, prevDate, st.asset, st.range) : null;
 
-    const pvVal = readAt(sPV, st.focus);
     const mVal = readAt(sM, st.focus);
     const mMiss = mVal == null && sM.hasData;
-    const p1Val = readAt(sPV1, st.focus);
-    const p2Val = readAt(sPV2, st.focus);
-    const ratioTxt = p1Val != null && p2Val != null && p2Val > 0 ? ` · ${(p1Val / p2Val).toFixed(1)}×` : '';
+    const matrixRead = `${st.asset} · ${isPV(st.asset) ? D.hour(st.focus) : D.bounds(st.focus)} · ${sampleRead(sActive, st.focus)}`;
 
     // Honest Day-over-Day delta for active asset
-    let deltaHtml = `<span class="delta-badge is-muted">无昨日基准</span>`;
+    let deltaHtml = `<span class="delta-badge is-muted">${sActive.hasData ? '无上日基准' : '当日无记录'}</span>`;
     if (sPrev && sActive.hasData && sPrev.hasData) {
       const curTot = isPV(st.asset) ? sActive.peak?.v : sActive.sum;
       const preTot = isPV(st.asset) ? sPrev.peak?.v : sPrev.sum;
-      if (curTot != null && preTot != null && preTot > 0) {
+      const comparable = isPV(st.asset) || sActive.rows.every((r, i) => (r.v == null) === (sPrev.rows[i]?.v == null));
+      if (!comparable) deltaHtml = '<span class="delta-badge is-muted">覆盖时段不同</span>';
+      else if (curTot != null && preTot != null && preTot > 0) {
         const pct = (((curTot - preTot) / preTot) * 100).toFixed(1);
         const sign = Number(pct) >= 0 ? '+' : '';
-        deltaHtml = `<span class="delta-badge num ${isPV(st.asset) ? '' : 'is-meter'}">较 ${prevDate.slice(5)} ${sign}${pct}%</span>`;
+        deltaHtml = `<span class="delta-badge num ${isPV(st.asset) ? '' : 'is-meter'}">${isPV(st.asset) ? '采样峰值' : '覆盖电量'} ${sign}${pct}%</span>`;
       }
     }
 
@@ -140,7 +157,7 @@
             let txt = '';
             let style = '';
             if (r.v === null) {
-              cls += ' is-missing';
+              cls += ser.hasData && !pv ? ' is-missing' : ' is-unobserved';
               txt = '—';
             } else if (r.v === 0) {
               cls += ' is-zero';
@@ -152,12 +169,12 @@
             }
             if (isF) cls += ' is-focus';
             const title = `${ser.assetId} ${ser.name} ${pv ? D.hour(r.h) : D.bounds(r.h)} · ${
-              r.v === null ? (pv ? '无采样' : '缺失') : `${r.v} ${ser.unit}`
+              !ser.hasData ? '无记录' : r.v === null ? (pv ? '无采样' : '缺失') : `${r.v} ${ser.unit}`
             }`;
-            return `<button type="button" class="${cls}" style="${style}" data-mcell-asset="${ser.assetId}" data-mcell-hour="${r.h}" title="${title}" aria-label="${title}">${txt}</button>`;
+            return `<button type="button" class="${cls}" style="${style}" data-mcell-asset="${ser.assetId}" data-mcell-hour="${r.h}" title="${title}" aria-label="${title}" aria-pressed="${isRowActive && isF}" tabindex="${isRowActive && isF ? 0 : -1}">${txt}</button>`;
           })
           .join('');
-        const statTxt = pv ? `${ser.count} 点` : ser.gaps.length ? `缺 ${ser.total - ser.count}h` : `${ser.pct}%`;
+        const statTxt = !ser.hasData ? '无记录' : pv ? `${ser.count} 点` : ser.gaps.length ? `缺 ${ser.total - ser.count}h` : `${ser.pct}%`;
         return `<div class="matrix-row ${isRowActive ? 'is-active' : ''}">
           <span class="matrix-row-label"><i class="dot ${pv ? 'dot-pv' : 'dot-meter'}" aria-hidden="true"></i>${ser.assetId} ${ser.name}</span>
           <div class="matrix-cells" style="--cols:${cols}">${cellsHtml}</div>
@@ -178,10 +195,10 @@
             </div>
             <div class="pane-readouts" id="dual-readouts">
               <button type="button" class="read-chip is-pv num" data-open-ledger="${st.pv}">
-                <i class="dot dot-pv" aria-hidden="true"></i>${D.hour(st.focus)} ${datum(pvVal, 'kW')}
+                <i class="dot dot-pv" aria-hidden="true"></i>${D.hour(st.focus)} ${sampleRead(sPV, st.focus)}
               </button>
               <button type="button" class="read-chip ${mMiss ? 'is-gap' : 'is-meter'} num" data-open-ledger="${st.meter}">
-                <i class="dot ${mMiss ? 'dot-gap' : 'dot-meter'}" aria-hidden="true"></i>${D.bounds(st.focus)} ${mMiss ? '缺失' : datum(mVal, 'kWh')}
+                <i class="dot ${mMiss ? 'dot-gap' : 'dot-meter'}" aria-hidden="true"></i>${D.bounds(st.focus)} ${sampleRead(sM, st.focus)}
               </button>
             </div>
           </div>
@@ -191,11 +208,12 @@
         <section class="chart-pane" aria-label="双光伏站同轴出力对比">
           <div class="chart-pane-head">
             <div class="chart-pane-title">
-              <h2>双光伏站同轴对比</h2>
-              <span class="chart-pane-sub">kW</span>
+              <h2>双站光伏出力</h2>
+              <span class="chart-pane-sub num">${D.hour(st.focus)}</span>
             </div>
             <div class="pane-readouts" id="pvcomp-readouts">
-              <span class="read-chip num"><i class="dot dot-pv" aria-hidden="true"></i>${fmtNum(p1Val)}<span style="color:var(--quiet)">vs</span><i class="dot dot-pv2" aria-hidden="true"></i>${fmtNum(p2Val)} kW${ratioTxt}</span>
+              <span class="pair-read roof"><i aria-hidden="true"></i>屋顶 <b class="num">${sampleRead(sPV1, st.focus)}</b></span>
+              <span class="pair-read canopy"><i aria-hidden="true"></i>车棚 <b class="num">${sampleRead(sPV2, st.focus)}</b></span>
             </div>
           </div>
           <div class="chart-stage" id="chart-pvcomp"></div>
@@ -207,7 +225,7 @@
           <div class="chart-pane-head">
             <div class="chart-pane-title">
               <h2>日际对比</h2>
-              <span class="chart-pane-sub">${st.asset} ${D.assets[st.asset]} · ${st.date.slice(5)}${prevDate ? ' vs ' + prevDate.slice(5) : ''}</span>
+              <span class="chart-pane-sub">${st.asset} ${D.assets[st.asset]} · ${st.date.slice(5)}${prevDate ? ' / ' + prevDate.slice(5) : ''}</span>
             </div>
             <div class="pane-readouts" id="dod-readouts">${deltaHtml}</div>
           </div>
@@ -218,7 +236,7 @@
           <div class="chart-pane-head">
             <div class="chart-pane-title">
               <h2>全站数据质量矩阵</h2>
-              <span class="chart-pane-sub" id="matrix-hover-read">点击任一格定位时刻</span>
+              <span class="chart-pane-sub num" id="matrix-hover-read" data-picked-read="${matrixRead}">${matrixRead}</span>
             </div>
             <button type="button" class="matrix-jump-btn" data-open-ledger="${st.asset}">查看 ${st.asset} 明细 →</button>
           </div>
@@ -252,9 +270,9 @@
   function renderLedgerMarkup(st) {
     const ser = D.getSeries(st.area, st.date, st.asset, st.range);
     const pv = ser.kind === 'pv';
-    const shown = pv ? ser.rows.filter((r) => r.v !== null) : ser.rows;
+    const shown = !ser.hasData ? [] : pv ? ser.rows.filter((r) => r.v !== null) : ser.rows;
     const batch = `DEMO-${st.area.toUpperCase()}-${st.date.replaceAll('-', '')}-${st.asset}`;
-    const mainVal = pv ? ser.peak?.v : ser.sum;
+    const mainVal = !ser.hasData ? null : pv ? ser.peak?.v : ser.sum;
 
     return `<div class="ledger-workspace">
       <div class="ledger-top">
@@ -299,7 +317,7 @@
 
       <div class="ledger-foot">
         <span class="num" id="ledger-focus-foot">当前定位：${pv ? D.hour(st.focus) : D.bounds(st.focus)} · ${
-          pv ? `${ser.count} 条采样记录` : `${ser.count} 条有效，${ser.total - ser.count} 个缺失占位`
+          !ser.hasData ? '无记录' : pv ? `${ser.count} 条采样记录` : `${ser.count} 条有效，${ser.total - ser.count} 个缺失占位`
         }</span>
         <span>${pv ? '仅列出实测采样点，不推算缺失行' : '缺失占位在 CSV 中留空，真实零值导出为 0'}</span>
       </div>
@@ -318,6 +336,14 @@
   }
 
   function bindSvgInteraction(svg, container, meta, onHoverLines, onPickHour) {
+    const hour = window.AppBridge.state.focus;
+    svg.setAttribute('role', 'slider');
+    svg.setAttribute('tabindex', '0');
+    svg.setAttribute('aria-label', (container.closest('section')?.getAttribute('aria-label') || '台账') + '，方向键逐时查看');
+    svg.setAttribute('aria-valuemin', meta.a);
+    svg.setAttribute('aria-valuemax', meta.b - 1);
+    svg.setAttribute('aria-valuenow', hour);
+    svg.setAttribute('aria-valuetext', onHoverLines(hour).replaceAll('\n', '；'));
     const tip = makeTip(container);
     const hoverLine = svg.querySelector('.hover-spine');
     const getH = (e) => {
@@ -358,6 +384,7 @@
             ? meta.b - 1
             : Math.max(meta.a, Math.min(meta.b - 1, st.focus + (e.key === 'ArrowLeft' ? -1 : 1)));
       onPickHour(next);
+      host.querySelector('#' + container.id + ' svg')?.focus({ preventScroll: true });
     };
   }
 
@@ -421,8 +448,8 @@
     }
     const pvValid = sPV.rows.filter((r) => r.v !== null).map((r) => ({ h: r.h, v: r.v, x: x(r.h), y: yPV(r.v) }));
     if (pvValid.length) {
-      const pD = D.smoothPath(pvValid);
-      const aD = `${pD} L${pvValid.at(-1).x.toFixed(1)},${pvY1.toFixed(1)} L${pvValid[0].x.toFixed(1)},${pvY1.toFixed(1)} Z`;
+      const pD = sampleParts(pvValid);
+      const aD = sampleParts(pvValid, pvY1.toFixed(1));
       s += `<path d="${aD}" fill="url(#dPvWash)"/>`;
       s += `<path class="chart-curve" d="${pD}" fill="none" stroke="#85d8bf" stroke-width="${big ? 2.4 : 2}" stroke-linecap="round"/>`;
       if (sPV.peak) {
@@ -447,7 +474,8 @@
       s += txt(left - 7, yM(v) + (v === 50 ? ft * 0.6 : 3), String(v), '#7d928e', 'end', ft - 0.5);
     }
 
-    for (const g of sM.gaps) {
+    if (!sM.hasData) s += txt((left + right) / 2, mY0 + trackH * 0.54, '无用电记录', '#7d928e', 'middle');
+    for (const g of sM.hasData ? sM.gaps : []) {
       const gx = x(g.start);
       const gw = dx * (g.end - g.start);
       s += `<rect x="${gx.toFixed(1)}" y="${mY0.toFixed(1)}" width="${gw.toFixed(1)}" height="${trackH.toFixed(1)}" rx="2" fill="url(#dGapHatch)" stroke="#e08e6d" stroke-opacity="0.65" stroke-width="1" stroke-dasharray="4 3"/>`;
@@ -489,12 +517,6 @@
     const svg = container.querySelector('svg') || container.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', animate ? 'animate-in' : '');
-    svg.setAttribute('tabindex', '0');
-    svg.setAttribute('role', 'slider');
-    svg.setAttribute('aria-label', '源荷双轨时间轴');
-    svg.setAttribute('aria-valuemin', a);
-    svg.setAttribute('aria-valuemax', b - 1);
-    svg.setAttribute('aria-valuenow', st.focus);
     svg.innerHTML = s;
     svg.querySelectorAll('.chart-curve').forEach((p) => {
       try { p.style.setProperty('--curve-len', String(Math.ceil(p.getTotalLength()))); } catch {}
@@ -504,7 +526,7 @@
       svg,
       container,
       { left, right, dx, a, b },
-      (h) => `${D.hour(h)} 光伏 ${datum(readAt(sPV, h), 'kW')}\n${D.bounds(h)} 用电 ${datum(readAt(sM, h), 'kWh')}`,
+      (h) => `${D.hour(h)} ${sPV.name} ${sampleRead(sPV, h)}\n${D.bounds(h)} ${sM.name} ${sampleRead(sM, h)}`,
       (h) => syncFocusAcrossDetail(h)
     );
   }
@@ -551,12 +573,12 @@
     const p2 = s2.rows.filter((r) => r.v !== null).map((r) => ({ h: r.h, v: r.v, x: x(r.h), y: y(r.v) }));
 
     if (p1.length) {
-      const d1 = D.smoothPath(p1);
-      s += `<path d="${d1} L${p1.at(-1).x.toFixed(1)},${end.toFixed(1)} L${p1[0].x.toFixed(1)},${end.toFixed(1)} Z" fill="url(#pv1Fill)"/>`;
+      const d1 = sampleParts(p1);
+      s += `<path d="${sampleParts(p1, end.toFixed(1))}" fill="url(#pv1Fill)"/>`;
       s += `<path class="chart-curve" d="${d1}" fill="none" stroke="#85d8bf" stroke-width="2.2" stroke-linecap="round"/>`;
     }
     if (p2.length) {
-      const d2 = D.smoothPath(p2);
+      const d2 = sampleParts(p2);
       s += `<path class="chart-curve" d="${d2}" fill="none" stroke="#5ea995" stroke-width="1.9" stroke-dasharray="5 3" stroke-linecap="round"/>`;
     }
     if (!p1.length && !p2.length) {
@@ -573,9 +595,6 @@
       ${v2 != null ? `<circle cx="0" cy="${y(v2).toFixed(1)}" r="3.8" fill="#5ea995" stroke="#111b1d" stroke-width="1.8"/>` : ''}
     </g>`;
 
-    // Quiet inline series key cleanly above topPad so focus line never crosses text
-    s += txt(right, 10, '— PV-01 屋顶   -- PV-02 车棚', '#7d928e', 'end', ft - 0.5);
-
     const svg = container.querySelector('svg') || container.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('class', animate ? 'animate-in' : '');
@@ -588,7 +607,7 @@
       svg,
       container,
       { left, right, dx, a, b },
-      (h) => `${D.hour(h)}\nPV-01 屋顶 ${datum(readAt(s1, h), 'kW')}\nPV-02 车棚 ${datum(readAt(s2, h), 'kW')}`,
+      (h) => `${D.hour(h)}\nPV-01 屋顶 ${sampleRead(s1, h)}\nPV-02 车棚 ${sampleRead(s2, h)}`,
       (h) => syncFocusAcrossDetail(h)
     );
   }
@@ -654,13 +673,17 @@
     if (cur.hasData) {
       if (pv) {
         const pts = cur.rows.filter((r) => r.v !== null).map((r) => ({ h: r.h, v: r.v, x: x(r.h), y: y(r.v) }));
-        s += `<path class="chart-curve" d="${D.smoothPath(pts)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+        s += `<path class="chart-curve" d="${sampleParts(pts)}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
       } else {
         const inset = Math.max(2, Math.min(dx * 0.2, 9));
         const bw = Math.max(3, dx - inset * 2);
         cur.rows.forEach((r, idx) => {
           if (r.v === null) return;
           const isF = r.h === st.focus;
+          if (r.v === 0) {
+            s += line(x(r.h) + inset, end - 1, x(r.h) + inset + bw, end - 1, '#e6b77e', 2);
+            return;
+          }
           const bh = Math.max(2, end - y(r.v));
           s += `<g class="chart-bar-wrap" style="--i:${idx}">
             <rect x="${(x(r.h) + inset).toFixed(1)}" y="${(end - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${
@@ -699,8 +722,8 @@
       { left, right, dx, a, b },
       (h) => {
         const lbl = pv ? D.hour(h) : D.bounds(h);
-        const l1 = `${st.date.slice(5)} ${lbl}：${datum(readAt(cur, h), cur.unit)}`;
-        const l2 = prevDate ? `\n${prevDate.slice(5)} ${lbl}：${datum(readAt(prev, h), cur.unit)}` : '';
+        const l1 = `${st.date.slice(5)} ${lbl}：${sampleRead(cur, h)}`;
+        const l2 = prev ? `\n${prevDate.slice(5)} ${lbl}：${sampleRead(prev, h)}` : '';
         return l1 + l2;
       },
       (h) => syncFocusAcrossDetail(h)
@@ -754,14 +777,14 @@
     if (pv) {
       const pts = ser.rows.filter((r) => r.v !== null).map((r) => ({ h: r.h, v: r.v, x: x(r.h), y: y(r.v) }));
       if (pts.length) {
-        s += `<path class="chart-curve" d="${D.smoothPath(pts)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+        s += `<path class="chart-curve" d="${sampleParts(pts)}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
         for (const pt of pts) {
           const isF = pt.h === st.focus;
           s += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${isF ? 4.5 : 2.3}" fill="${col}" stroke="#111b1d" stroke-width="${isF ? 2 : 1.2}"/>`;
         }
       }
     } else {
-      for (const g of ser.gaps) {
+      for (const g of ser.hasData ? ser.gaps : []) {
         const gx = x(g.start);
         const gw = dx * (g.end - g.start);
         s += `<rect x="${gx.toFixed(1)}" y="${topPad.toFixed(1)}" width="${gw.toFixed(1)}" height="${hPlot.toFixed(1)}" rx="2" fill="url(#lGapHatch)" stroke="#e08e6d" stroke-opacity="0.65" stroke-dasharray="4 3"/>`;
@@ -799,7 +822,7 @@
       svg,
       container,
       { left, right, dx, a, b },
-      (h) => `${pv ? D.hour(h) : D.bounds(h)} · ${datum(readAt(ser, h), ser.unit)}`,
+      (h) => `${pv ? D.hour(h) : D.bounds(h)} · ${sampleRead(ser, h)}`,
       (h) => syncFocusAcrossDetail(h)
     );
   }
@@ -822,6 +845,7 @@
 
   function exportCSV(st) {
     const ser = D.getSeries(st.area, st.date, st.asset, st.range);
+    if (!ser.hasData) return;
     const pv = ser.kind === 'pv';
     const rows = ser.rows.filter((r) => !pv || r.v !== null);
     const head = ['服务区', '日期', '时区', pv ? '采样时刻' : '区间起点', ...(pv ? [] : ['区间终点']), '资产', '指标', '数值', '单位', '质量', '模拟导入批次'];
@@ -959,6 +983,7 @@
       else st.meter = id;
       st.focus = Number(mCell.dataset.mcellHour);
       render(false);
+      host.querySelector('.m-cell[aria-pressed="true"]')?.focus({ preventScroll: true });
       return;
     }
 
@@ -981,6 +1006,25 @@
     if (!cell) return;
     const lbl = host.querySelector('#matrix-hover-read');
     if (lbl) lbl.textContent = cell.getAttribute('title') || '';
+  });
+
+  host.addEventListener('pointerout', (e) => {
+    if (!e.target.closest('[data-mcell-asset]') || e.relatedTarget?.closest?.('[data-mcell-asset]')) return;
+    const lbl = host.querySelector('#matrix-hover-read');
+    if (lbl) lbl.textContent = lbl.dataset.pickedRead;
+  });
+
+  host.addEventListener('keydown', (e) => {
+    const cell = e.target.closest('[data-mcell-asset]');
+    if (!cell || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const rows = [...host.querySelectorAll('.matrix-row')];
+    const i = rows.indexOf(cell.closest('.matrix-row'));
+    const j = [...rows[i].querySelectorAll('.m-cell')].indexOf(cell);
+    const row = rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0)))];
+    const cells = row.querySelectorAll('.m-cell');
+    const target = e.key === 'Home' ? 0 : e.key === 'End' ? cells.length - 1 : j + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
+    cells[Math.min(cells.length - 1, Math.max(0, target))].click();
   });
 
   window.DetailWorkspace = { render };

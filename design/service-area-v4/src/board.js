@@ -162,6 +162,7 @@
   ];
   const pins = new Map();
   const pinWraps = new Map();
+  const pinReadings = new Map();
   for (const [id, x, y, dx, dy, tx, ty] of pinPlan) {
     const wrap = document.createElement('div');
     const btn = document.createElement('button');
@@ -173,6 +174,14 @@
     btn.dataset.asset = id;
     btn.textContent = D.assets[id];
     btn.setAttribute('aria-label', D.assets[id] + ' ' + id + '，查看历史数据');
+    const reading = document.createElement('span');
+    reading.className = 'pin-reading';
+    reading.setAttribute('aria-hidden', 'true');
+    const when = document.createElement('span');
+    const number = document.createElement('strong');
+    reading.append(when, number);
+    btn.append(reading);
+    pinReadings.set(id, { when, number });
     key.className = 'pin-key';
     line.className = 'pin-lead';
     key.setAttribute('aria-hidden', 'true');
@@ -200,6 +209,11 @@
   for (const shape of shapes) {
     const id = shape.dataset.pick;
     shape.addEventListener('click', () => pickAsset(id));
+    // Preview an unselected footprint without moving the chart, the hour, or keyboard focus.
+    shape.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'touch') pinWraps.get(id)?.classList.add('is-preview');
+    });
+    shape.addEventListener('pointerleave', () => pinWraps.get(id)?.classList.remove('is-preview'));
     const tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
     tip.textContent = D.assets[id] + ' · 点击查看';
     shape.prepend(tip);
@@ -243,6 +257,8 @@
     'PV-02': document.querySelector('[data-pv-sheen="PV-02"]')
   };
   const pulseEls = new Map([...document.querySelectorAll('.scene-pulse-ring')].map((el) => [el.dataset.pulseId, el]));
+  // The animation only consumes readings. Resolve series on user interaction, not on every frame.
+  const solarAtFocus = { 'PV-01': null, 'PV-02': null };
 
   function stepScene(ts) {
     if (state.page !== 'overview' || !motionOn || reducedMotion.matches || document.hidden) {
@@ -273,10 +289,8 @@
     }
 
     // 2. Gentle diagonal solar glint on active PV glass arrays scaled by actual kW
-    const sPV1 = D.getSeries(state.area, state.date, 'PV-01', state.range);
-    const sPV2 = D.getSeries(state.area, state.date, 'PV-02', state.range);
-    const r1 = sPV1.rows.find((r) => r.h === state.focus)?.v ?? sPV1.last?.v ?? 0;
-    const r2 = sPV2.rows.find((r) => r.h === state.focus)?.v ?? sPV2.last?.v ?? 0;
+    const r1 = solarAtFocus['PV-01'] ?? 0;
+    const r2 = solarAtFocus['PV-02'] ?? 0;
     const cyc = (animClock % 5.6) / 5.6;
 
     if (sheenEls['PV-01']) {
@@ -333,20 +347,27 @@
     const focusRow = s.rows.find((r) => r.h === state.focus);
     const isGap = !pv && s.hasData && focusRow?.v === null;
 
-    // Couple rooftop & carport PV glass irradiance to current hour's actual kW
-    const s1 = D.getSeries(state.area, state.date, 'PV-01', state.range);
-    const s2 = D.getSeries(state.area, state.date, 'PV-02', state.range);
-    const v1 = s1.rows.find((r) => r.h === state.focus)?.v ?? s1.last?.v ?? 0;
-    const v2 = s2.rows.find((r) => r.h === state.focus)?.v ?? s2.last?.v ?? 0;
-    const ir1 = document.querySelector('[data-pv-irrad="PV-01"]');
-    const ir2 = document.querySelector('[data-pv-irrad="PV-02"]');
-    if (ir1) ir1.setAttribute('fill-opacity', (v1 ? 0.04 + Math.min(1, v1 / 100) * 0.24 : 0).toFixed(3));
-    if (ir2) ir2.setAttribute('fill-opacity', (v2 ? 0.04 + Math.min(1, v2 / 50) * 0.22 : 0).toFixed(3));
-
     for (const [id, btn] of pins) {
       const sel = id === state.asset;
+      const series = sel ? s : D.getSeries(state.area, state.date, id, state.range);
+      const v = series.rows[state.focus - series.start]?.v;
+      const solar = series.kind === 'pv';
+      const valueText = v != null ? v + ' ' + series.unit : !series.hasData ? '无记录' : solar ? '无采样' : '缺失';
+      const fullTime = solar ? D.hour(state.focus) : D.hour(state.focus) + '–' + D.hour(state.focus + 1);
+      const shortTime = (n) => String(n).padStart(2, '0');
+      const cap = pinReadings.get(id);
+      cap.when.textContent = solar ? D.hour(state.focus) : shortTime(state.focus) + '–' + shortTime(state.focus + 1) + '时';
+      cap.number.textContent = valueText;
+      btn.setAttribute('aria-label', series.name + ' ' + id + '，' + fullTime + '，' + valueText + '，查看历史数据');
       btn.setAttribute('aria-pressed', String(sel));
       pinWraps.get(id)?.classList.toggle('is-gap', sel && isGap);
+      if (solar) {
+        solarAtFocus[id] = v ?? null;
+        const pane = document.querySelector('[data-pv-irrad="' + id + '"]');
+        const roof = id === 'PV-01';
+        const intensity = v > 0 ? 0.04 + Math.min(1, v / (roof ? 100 : 50)) * (roof ? 0.24 : 0.22) : 0;
+        pane?.setAttribute('fill-opacity', intensity.toFixed(3));
+      }
     }
     for (const shape of shapes) {
       const sel = shape.dataset.pick === state.asset;
@@ -369,7 +390,7 @@
     const focusRow = s.rows.find((r) => r.h === state.focus);
     const isGap = !pv && s.hasData && focusRow?.v === null;
     $('to-history').textContent = s.hasData
-      ? (isGap ? '追溯 ' : '查看 ') + D.hour(state.focus) + (pv ? '' : '–' + D.hour(state.focus + 1)) + (isGap ? ' 缺口明细' : ' 详细明细')
+      ? (isGap ? '追溯 ' : '查看 ') + D.hour(state.focus) + (pv ? '' : '–' + D.hour(state.focus + 1)) + (isGap ? ' 缺口明细' : ' 明细')
       : '进入详细分析';
   }
 
@@ -430,9 +451,8 @@
     state.asset = id;
     if (id.startsWith('PV')) state.pv = id;
     else state.meter = id;
-    const s = D.getSeries(state.area, state.date, id, state.range);
-    state.focus = s.last?.h ?? s.start;
-    renderOverview(true, false);
+    // Keep the selected hour when switching buildings so like-for-like readings can be compared.
+    renderOverview(true, true);
     $('announce').textContent = D.places[state.area] + '，已选 ' + D.assets[id];
     if (matchMedia('(max-width:960px)').matches) {
       $('detail').scrollIntoView({ block: 'start' });

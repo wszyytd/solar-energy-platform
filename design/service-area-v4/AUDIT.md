@@ -2,6 +2,20 @@
 
 此次评审的是浏览器离线交互稿，不是接入真实接口的生产应用。设计决策分为三层：项目自己的口径（历史模拟数据、功率和电量不得混用），借鉴的设计方法，以及能够实际复测的检查项。
 
+## 双页精修｜2026-12-03
+
+基线为团队提交 `8dd483c`。用下文固定 SHA-256 版本的 AntiSlopUI 脚本对基线和本次交付文件分别实测，未使用白名单：
+
+| 扫描对象 | 结果 |
+|---|---|
+| 基线独立 HTML | 5 项 `unsafe-html` |
+| 当前独立 HTML | 5 项 `unsafe-html` |
+| 当前 HTML 模板、主 CSS、概览增量 CSS、分析增量 CSS | 0 项 |
+
+保留的五处为详细分析中的四张图/图例相关重绘和工作区模板回填，均为已有实现；机械扫描不证明存在漏洞，也不证明生产可用。接真实接口时须复核外部数据进入 HTML/SVG 的位置。下文“早期审计”中的截图、哈希、命中数与对比度均属于历史版本，不是本轮结果。
+
+在目录内重跑扫描：`python -I -X utf8 /path/to/audit.py --json src/screen.template.html src/board.css src/field-refine.css src/analysis-refine.css modao-preview.html`。视觉与交互的复验路径另见 [README](README.md)；重点是确认同一时刻能在图、建筑标签和明细之间追溯，不用正则扫描代替浏览器测试。
+
 ## 取舍依据
 
 - [Impeccable：工作模式](https://github.com/pbakaus/impeccable/blob/main/.agents/skills/impeccable/SKILL.md#modes)区分操作、阅读、说服和体验。场区页虽用来答辩，操作目标仍然是“点资产 → 读数”；工作台与明细表不采用营销页的引导文案。
@@ -20,12 +34,12 @@ python -I -X utf8 /path/to/audit.py --json modao-preview.html
 
 扫描的是交付的 **HTML 全文件**，不是仅扫描 CSS 或以截图代替。14 条源码匹配规则只做初筛；返回 0 表示没有匹配，1 表示存在匹配，2 表示检查执行出错。它不运行浏览器、不计算对比度、不校验功率或用电口径，也不能判断一张大屏好不好看。
 
-### 改前与改后（未添加豁免）
+### 早期审计：改前与改后（历史版本，未添加豁免）
 
 | 样本 | `unsafe-html` | `fake-button` | 其余 12 条规则 | 总命中数 / 退出码 |
 |---|---:|---:|---:|---:|
 | 用户提供的同名 HTML 附件（改前） | 9 | 1 | 0 | 10 / 1 |
-| 本目录的 `modao-preview.html`（改后） | 9 | 0 | 0 | 9 / 1 |
+| 当时归档的 `modao-preview.html`（改后） | 9 | 0 | 0 | 9 / 1 |
 
 - 改前文件 SHA-256：`0140f18748c82bf1dd4c924e27d9ac301d49956bc922723606230a359217d754`。
 - 改后文件 SHA-256：`6f0abfe0652a7d308f3f0437c635f1e15fb3e76905ca955e09eb9faf2718b3c0`。

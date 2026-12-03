@@ -5,7 +5,7 @@ const path = require('node:path');
 const src = (name) => fs.readFileSync(path.join(__dirname, 'src', name), 'utf8').replace(/\r\n/g, '\n');
 
 const files = {
-  '/*SCREEN_CSS*/': src('board.css'),
+  '/*SCREEN_CSS*/': ['board.css','field-refine.css','analysis-refine.css'].map(src).join('\n'),
   '/*MAP_JSON*/': JSON.stringify(src('scene.svg').trimEnd().split('\n'), null, 1).replace(/</g, '\\u003c'),
   '/*CHART_JS*/': src('chart.js'),
   '/*SCREEN_JS*/': src('board.js'),

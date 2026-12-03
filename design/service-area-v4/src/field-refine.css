@@ -1,0 +1,26 @@
+/* Place the reading on its asset; unselected map labels stay a single line. */
+.pin-button { text-align: start; }
+.pin-reading {
+  display: none;
+  align-items: baseline;
+  column-gap: .55em;
+  margin-top: .21em;
+  font: 470 clamp(12px, .79vw, 16px)/1.25 var(--font-ui, "Segoe UI", "Microsoft YaHei", sans-serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.pin-reading strong { font-weight: 650; }
+.pin-button[aria-pressed="true"] .pin-reading,
+.pin-button:focus-visible .pin-reading,
+.pin.is-preview .pin-reading { display: flex; }
+@media (hover: hover) {
+  .pin-button:hover .pin-reading { display: flex; }
+}
+.pin.is-preview { z-index: 5; }
+.pin.is-preview .pin-button { border-color: var(--color); }
+@media (max-width: 600px) {
+  /* Two narrow rows keep right-hand pins inside the drawing, even on a 360px screen. */
+  .pin-reading { align-items:flex-start; flex-direction:column; gap:0; font-size:12px; }
+  .pin-reading > span { line-height:1.12; }
+  .pin-reading strong { line-height:1.23; }
+}

@@ -1597,6 +1597,23 @@ tr.picked.is-missing-row .row-dot { background: var(--gap); }
 }
 
 /* ── Reduced Motion Accessibility ── */
+.brand-lockup{display:grid;gap:2px;line-height:1.1}.brand-lockup small{font-size:11.5px;font-weight:450;letter-spacing:.025em;color:#afbbb7}
+.history-flag{color:#c1cec8}.sample-clock{height:15px;width:15px;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;flex:none}
+.overview-plot{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:6px;width:100%;height:100%;min-width:0;min-height:0}
+.overview-plot-svg{display:block;width:100%;height:100%;min-height:0;min-width:0;overflow:visible;touch-action:pan-y;cursor:crosshair;outline-offset:2px}
+.sample-readout{display:flex;align-items:baseline;gap:8px;white-space:nowrap;line-height:1.25;padding:8px 0 1px;border-top:1px solid var(--line);font-size:clamp(13px,.82vw,16px);font-variant-numeric:tabular-nums}
+.sample-readout span:first-child{color:#aebdb8}.sample-readout span:nth-child(2){color:#dce6df}.sample-readout strong{margin-left:auto;color:#eef4ef;font-weight:600}.sample-readout.is-missing strong{color:#ecc0a6}.sample-readout[hidden]{display:none}
+.trend #plot{height:clamp(152px,22vh,258px)}.mini-step-btn{min-width:26px;min-height:26px}#to-history{text-underline-offset:4px}
+@media(min-width:961px) and (max-height:720px){.trend #plot{height:clamp(141px,22.8vh,161px)}.sample-readout{padding-top:6px}.detail .stats{margin-top:12px}}
+@media(max-width:960px){.brand-lockup small{display:none}}
+@media(max-width:600px){
+ .topbar{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:6px 14px 9px}
+ .top-left{justify-content:space-between;gap:8px}.top-left>.bar-rule{display:none}
+ .top-right{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+ .top-right .history-flag{display:inline-flex;gap:4px;font-size:12px;margin-left:auto}.sample-clock{height:13px;width:13px}
+ .top-right .global-select select,.top-right .global-date{height:30px;font-size:12px}.top-right .icon-btn{width:31px;height:31px}
+ .mini-step-btn{min-width:32px;min-height:30px}.sample-readout{font-size:14px}
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

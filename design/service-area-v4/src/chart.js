@@ -143,14 +143,10 @@
     instances.get(host)?.destroy();
     const pv = s.kind === 'pv';
     const color = opts.color || (pv ? '#85d8bf' : '#e6b77e');
-    const animate = opts.animate !== false;
+    const animate = opts.animate !== false && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const holder = document.createElement('div');
-    const definiteHeight = host.clientHeight > 70;
-    holder.style.cssText =
-      'position:relative;width:100%;min-width:0;height:' +
-      (definiteHeight ? '100%' : 'clamp(155px,20vh,225px)') +
-      ';font-family:inherit;';
+    holder.className = 'overview-plot';
 
     const svg = svgNode('svg', {
       'data-scene-chart': '',
@@ -163,14 +159,17 @@
       'aria-valuemin': s.hasData ? s.start : null,
       'aria-valuemax': s.hasData ? s.end - 1 : null
     });
-    svg.style.cssText = 'display:block;width:100%;height:100%;overflow:visible;outline-offset:2px;touch-action:pan-y;color:inherit;cursor:crosshair;';
+    svg.classList.add('overview-plot-svg');
     holder.append(svg);
 
     const tip = document.createElement('div');
     tip.setAttribute('data-chart-tooltip', '');
     tip.setAttribute('aria-hidden', 'true');
-    tip.style.cssText =
-      'display:none;position:absolute;z-index:3;pointer-events:none;white-space:nowrap;line-height:1.4;font-size:12px;letter-spacing:.01em;border-radius:4px;padding:4px 8px;background:#1f3233;color:#edf8f2;border:1px solid #476060;font-variant-numeric:tabular-nums;box-shadow:0 6px 16px rgba(0,0,0,.4);';
+    tip.className = 'sample-readout';
+    const type = document.createElement('span'), when = document.createElement('span'), reading = document.createElement('strong');
+    type.textContent = pv ? '采样时刻' : '用电区间';
+    tip.append(type, when, reading);
+    tip.hidden = !s.hasData;
     holder.append(tip);
     host.replaceChildren(holder);
 
@@ -189,6 +188,10 @@
       if (s.hasData) {
         svg.setAttribute('aria-valuenow', String(s.rows[index].h));
         svg.setAttribute('aria-valuetext', readLabel(s.rows[index], s));
+        const row = s.rows[index];
+        when.textContent = pv ? hour(row.h) : bounds(row.h);
+        reading.textContent = row.v == null ? (pv ? '无采样' : '缺失') : row.v + ' ' + s.unit;
+        tip.classList.toggle('is-missing', row.v == null);
       }
     };
 
@@ -196,11 +199,11 @@
       const { width: w, height: h } = svg.getBoundingClientRect();
       if (w < 44 || h < 50) return;
       svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-      svg.setAttribute('class', withAnim ? 'animate-in' : '');
+      svg.classList.toggle('animate-in', Boolean(withAnim));
       svg.replaceChildren();
       bars = [];
 
-      const ft = w >= 420 ? 13.5 : w >= 330 ? 12 : 11.5;
+      const ft = w >= 420 ? 15 : w >= 330 ? 13 : 12;
       const top = 16;
       const bottom = h - ft - 14;
       const left = ft * 2.3 + 4;
@@ -213,7 +216,7 @@
 
       const put = (tag, attrs, text) => svg.appendChild(svgNode(tag, attrs, text));
       const text = (xx, yy, val, align = 'start', other = {}) =>
-        put('text', { x: xx, y: yy, 'text-anchor': align, fill: '#9db1ac', 'font-size': ft, ...other }, val);
+        put('text', { x: xx, y: yy, 'text-anchor': align, fill: '#b2c2be', 'font-size': ft, ...other }, val);
 
       if (!s.hasData) {
         text(w / 2, h / 2, '所选时段暂无记录', 'middle', { 'data-chart-empty': '', fill: '#9db1ac', 'font-size': 13.5 });
@@ -352,7 +355,7 @@
       const xx = g.x(r.h) + (pv ? 0 : g.dx / 2);
       const yy = isMissing ? g.top + 8 : g.y(r.v);
 
-      for (const [h, n] of bars) n.setAttribute('opacity', h === r.h ? '1' : '0.46');
+      for (const [h, n] of bars) n.setAttribute('opacity', h === r.h ? '1' : '0.63');
       marker.setAttribute('visibility', 'visible');
 
       if (!pv && isMissing) {
@@ -375,17 +378,6 @@
       dot.setAttribute('cy', yy.toFixed(1));
       dot.setAttribute('visibility', isMissing ? 'hidden' : 'visible');
 
-      tip.style.display = 'block';
-      tip.style.borderColor = isMissing ? 'rgba(224,142,109,0.58)' : '#476060';
-      tip.style.color = isMissing ? '#f5c7b1' : '#edf8f2';
-      tip.textContent = readLabel(r, s);
-      const tw = tip.offsetWidth;
-      const th = tip.offsetHeight;
-      tip.style.left = Math.max(0, Math.min(g.w - tw, xx - tw / 2)) + 'px';
-      // Lift missing-hour tooltip to top zone so it NEVER overlaps the bottom "缺失" label!
-      const tipTop = isMissing ? Math.max(0, g.top - 2) : yy - th - 10 >= 0 ? yy - th - 10 : Math.min(g.h - th - 2, yy + 10);
-      tip.style.top = tipTop + 'px';
-
       aria();
       if (notify && lastNotify !== index) {
         lastNotify = index;
@@ -396,7 +388,6 @@
     function hide() {
       showing = false;
       lastNotify = -1;
-      tip.style.display = 'none';
       marker?.setAttribute('visibility', 'hidden');
       for (const [, n] of bars) n.removeAttribute('opacity');
     }
@@ -441,7 +432,8 @@
 
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw(false)) : null;
     ro?.observe(svg);
-    if (!ro) window.addEventListener('resize', () => draw(false));
+    const redraw = () => draw(false);
+    if (!ro) window.addEventListener('resize', redraw);
     draw(animate);
     aria();
 
@@ -454,7 +446,7 @@
       },
       destroy() {
         ro?.disconnect();
-        if (!ro) window.removeEventListener('resize', () => draw(false));
+        if (!ro) window.removeEventListener('resize', redraw);
         holder.remove();
         if (instances.get(host) === controller) instances.delete(host);
       }
